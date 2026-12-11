@@ -34,12 +34,14 @@ const App = {
         const defaultSe = {};
         const defaultSeR = {};
         const defaultG = {};
-        def.characters.forEach(c => { defaultTts[c.id] = c.tts; defaultSe[c.id] = c.se; defaultSeR[c.id] = c.seR; defaultG[c.id] = c.g; });
+        const defaultWp = {};
+        def.characters.forEach(c => { defaultTts[c.id] = c.tts; defaultSe[c.id] = c.se; defaultSeR[c.id] = c.seR; defaultG[c.id] = c.g; defaultWp[c.id] = c.wp; });
         this.state.characters.forEach(c => {
           if (!c.tts) c.tts = defaultTts[c.id] || 'de-DE-KatjaNeural';
           if (!c.se) c.se = defaultSe[c.id] || 'Hans';
           if (!c.seR) c.seR = defaultSeR[c.id] || 1;
           if (!c.g) c.g = defaultG[c.id] || 'm';
+          if (!c.wp) c.wp = defaultWp[c.id] || 1;
           if (!c.voice) c.voice = { pitch: 1, rate: 1 };
         });
         if (!this.state.episodes.length) this.state.episodes = def.episodes;
@@ -75,6 +77,33 @@ const App = {
     this.player.settings = { subs: st.subs, voices: st.voices, music: st.music };
     this.player.speed = st.speed || 1;
     this.player.music.setVolume(st.volume ?? 0.6);
+  },
+
+  async voiceDiagnosis() {
+    const lines = ['🎙️ Stimmen-Diagnose', ''];
+    lines.push('1) Edge KI (beste Qualität): teste …');
+    const blob = await Promise.race([
+      EDGE_TTS.synth.synthesize('Test', 'de-DE-KatjaNeural', 0, 0),
+      new Promise(r => setTimeout(() => r(null), 8000))
+    ]);
+    lines[lines.length - 1] = '1) Edge KI: ' + (blob ? 'FUNKTIONIERT ✓' : 'blockiert ✗');
+    lines.push('2) Polly (StreamElements): teste …');
+    const seOk = await new Promise(res => {
+      try {
+        const a = new Audio('https://api.streamelements.com/kappa/v2/speech?voice=Hans&text=Test');
+        const to = setTimeout(() => res(false), 6000);
+        a.addEventListener('canplay', () => { clearTimeout(to); res(true); });
+        a.addEventListener('error', () => { clearTimeout(to); res(false); });
+        a.load();
+      } catch (e) { res(false); }
+    });
+    lines[lines.length - 1] = '2) Polly: ' + (seOk ? 'FUNKTIONIERT ✓' : 'blockiert ✗');
+    TTS.load();
+    const de = TTS.deVoices.length;
+    lines.push('3) Browser-Stimmen (Deutsch): ' + de + (de ? ' → ' + TTS.deVoices.map(v => v.name).slice(0, 5).join(', ') : ' ✗ keine gefunden'));
+    lines.push('', 'Beim Abspielen zeigt der Untertitel ein 🎙️-Tag, welche Stufe gerade spricht: Edge KI / Polly / Browser.');
+    lines.push('Geht nur eine Stufe, werden Tonlage & Tempo pro Charakter stark unterschieden.');
+    alert(lines.join('\n'));
   },
 
   uiCallbacks() {
@@ -142,6 +171,7 @@ const App = {
     $('btnChars').onclick = () => { this.renderCharModal(); this.showModal('charModal'); };
     $('btnLocs').onclick = () => { this.renderLocModal(); this.showModal('locModal'); };
     $('btnSave').onclick = () => { this.renderSaveInfo(); this.showModal('saveModal'); };
+    $('btnVoiceDiag').onclick = () => this.voiceDiagnosis();
     document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => this.hideModal(b.dataset.close));
     document.querySelectorAll('.modal').forEach(m => m.onclick = e => { if (e.target === m) m.classList.add('hidden'); });
     $('btnExport').onclick = () => this.exportJSON();

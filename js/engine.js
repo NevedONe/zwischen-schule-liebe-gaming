@@ -829,6 +829,7 @@ class Player {
     const ch = actor ? actor.ch : this.characters['narrator'] || { name:'', voice:{pitch:0.9,rate:1}, color:'#9a93ad', tts:'de-DE-ChristophNeural', se:'Hans' };
     const name = actor ? ch.name : '';
     this.ui.subtitle(name, shot.text, ch.color, !actor);
+    const upTag = (t) => this.ui.subtitle(name ? name + ' · ' + t : t, shot.text, ch.color, !actor);
     if (actor) { actor.emotion = shot.e || 'neutral'; this.setTalking(shot.who, true); }
     let spoken = false;
     const pitch = Math.round(clamp((ch.voice.pitch - 1) * 30, -25, 30));
@@ -836,15 +837,17 @@ class Player {
     if (this.settings.voices && ch.tts) {
       const blob = await this.edge.synthesize(shot.text, ch.tts, pitch, rate);
       if (this.skipReq) { this.skipReq = false; }
-      else if (blob) { spoken = await this.playAudio(blob); }
+      else if (blob) { upTag('✈️ Edge KI'); spoken = await this.playAudio(blob); }
     }
     if (!spoken && this.settings.voices && ch.se) {
       const url = 'https://api.streamelements.com/kappa/v2/speech?voice=' + encodeURIComponent(ch.se) + '&text=' + encodeURIComponent(shot.text);
       spoken = await this.playUrl(url, clamp(ch.seR || ch.voice.rate, 0.6, 1.6));
+      if (spoken) upTag('🎛️ Polly');
       if (this.skipReq) { this.skipReq = false; }
     }
     if (!spoken && this.settings.voices && TTS.deVoices.length) {
       spoken = true;
+      upTag('💻 Browser');
       if (!this._voiceIdx) this._voiceIdx = new Map();
       const id = ch.id || ch.name || 'x';
       let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -855,7 +858,7 @@ class Player {
         const u = new SpeechSynthesisUtterance(shot.text);
         u.voice = pool[vi];
         u.lang = 'de-DE';
-        u.pitch = clamp(ch.voice.pitch, 0.1, 2);
+        u.pitch = clamp(ch.wp ?? ch.voice.pitch, 0.1, 2);
         u.rate = clamp(ch.voice.rate, 0.5, 2) * (this.speed > 1 ? 1.15 : 1);
         u.onend = res; u.onerror = res;
         speechSynthesis.speak(u);
