@@ -142,6 +142,7 @@ class StoryEngine {
 
     if (plot === 'new') {
       const newName = this.pick(['Lea', 'Nico', 'Emre', 'Jana', 'Tim', 'Aylin']);
+      const g = ['Lea', 'Jana', 'Aylin'].includes(newName) ? 'f' : 'm';
       newChar = {
         id: 'new_' + Date.now(), name: newName, role: 'Neu in der Klasse',
         personality: this.pick(['neugierig, lustig, etwas chaotisch', 'schlau, ruhig, beobachtet viel', 'chill, sportlich, loyal']),
@@ -152,7 +153,9 @@ class StoryEngine {
         bottom: '#2b3350', acc: null,
         voice: { pitch: rand(0.8, 1.4), rate: rand(0.95, 1.2) },
         tts: choice(EDGE_TTS.voices)[0],
-        se: this.pick(['Hans', 'Marlene', 'Vicki']),
+        se: g === 'f' ? this.pick(['Marlene', 'Vicki']) : 'Hans',
+        seR: g === 'f' ? rand(0.95, 1.2) : rand(0.85, 1.25),
+        g,
         color: this.pick(['#74c0fc', '#51cf66', '#ffa94d', '#b58cff'])
       };
       S.push({ loc: 'classroom', time: 'day', mood: 'school', label: 'Klassenzimmer — ' + newName + '’s erster Tag',

@@ -32,10 +32,14 @@ const App = {
         this.state.locations = { ...def.locations, ...(s.locations || {}) };
         const defaultTts = {};
         const defaultSe = {};
-        def.characters.forEach(c => { defaultTts[c.id] = c.tts; defaultSe[c.id] = c.se; });
+        const defaultSeR = {};
+        const defaultG = {};
+        def.characters.forEach(c => { defaultTts[c.id] = c.tts; defaultSe[c.id] = c.se; defaultSeR[c.id] = c.seR; defaultG[c.id] = c.g; });
         this.state.characters.forEach(c => {
           if (!c.tts) c.tts = defaultTts[c.id] || 'de-DE-KatjaNeural';
           if (!c.se) c.se = defaultSe[c.id] || 'Hans';
+          if (!c.seR) c.seR = defaultSeR[c.id] || 1;
+          if (!c.g) c.g = defaultG[c.id] || 'm';
           if (!c.voice) c.voice = { pitch: 1, rate: 1 };
         });
         if (!this.state.episodes.length) this.state.episodes = def.episodes;
@@ -288,7 +292,10 @@ const App = {
           a.play().catch(() => {});
         } else if (ch.se) {
           const a = new Audio('https://api.streamelements.com/kappa/v2/speech?voice=' + encodeURIComponent(ch.se) + '&text=' + encodeURIComponent(`Hallo, ich bin ${ch.name}. ${ch.role}.`));
-          a.playbackRate = clamp(ch.voice.rate, 0.8, 1.4);
+          a.playbackRate = clamp(ch.seR || ch.voice.rate, 0.6, 1.6);
+          a.preservesPitch = false;
+          a.mozPreservesPitch = false;
+          a.webkitPreservesPitch = false;
           a.play().catch(() => {});
           TTS.load();
         } else {

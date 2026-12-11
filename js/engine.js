@@ -91,13 +91,16 @@ const MOODS = {
 };
 
 const TTS = {
-  voices: [], deVoices: [], ready: false,
+  voices: [], deVoices: [], deF: [], deM: [], ready: false,
   load() {
     const update = () => {
       this.voices = speechSynthesis.getVoices();
       this.deVoices = this.voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('de'));
       const rank = v => /natural/i.test(v.name) ? 0 : /google/i.test(v.name) ? 1 : /microsoft/i.test(v.name) ? 2 : 3;
       this.deVoices.sort((a, b) => rank(a) - rank(b));
+      const F = /katja|anna|amala|marlene|vicki|petra|hedda|helena|elke|klara|klarissa|female|weiblich|lena|leni|ingrid|friederike/i;
+      this.deF = this.deVoices.filter(v => F.test(v.name));
+      this.deM = this.deVoices.filter(v => !F.test(v.name));
       this.ready = true;
     };
     update();
@@ -837,7 +840,7 @@ class Player {
     }
     if (!spoken && this.settings.voices && ch.se) {
       const url = 'https://api.streamelements.com/kappa/v2/speech?voice=' + encodeURIComponent(ch.se) + '&text=' + encodeURIComponent(shot.text);
-      spoken = await this.playUrl(url, clamp(ch.voice.rate, 0.8, 1.4));
+      spoken = await this.playUrl(url, clamp(ch.seR || ch.voice.rate, 0.6, 1.6));
       if (this.skipReq) { this.skipReq = false; }
     }
     if (!spoken && this.settings.voices && TTS.deVoices.length) {
@@ -845,11 +848,12 @@ class Player {
       if (!this._voiceIdx) this._voiceIdx = new Map();
       const id = ch.id || ch.name || 'x';
       let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-      const vi = (h + (this._voiceIdx.get(id) || 0)) % TTS.deVoices.length;
+      const pool = ch.g === 'f' ? (TTS.deF.length ? TTS.deF : TTS.deVoices) : (TTS.deM.length ? TTS.deM : TTS.deVoices);
+      const vi = (h + (this._voiceIdx.get(id) || 0)) % pool.length;
       this._voiceIdx.set(id, (this._voiceIdx.get(id) || 0) + 1);
       await new Promise(res => {
         const u = new SpeechSynthesisUtterance(shot.text);
-        u.voice = TTS.deVoices[vi];
+        u.voice = pool[vi];
         u.lang = 'de-DE';
         u.pitch = clamp(ch.voice.pitch, 0.1, 2);
         u.rate = clamp(ch.voice.rate, 0.5, 2) * (this.speed > 1 ? 1.15 : 1);
@@ -885,6 +889,9 @@ class Player {
       let a;
       try { a = new Audio(url); } catch (e) { res(false); return; }
       a.playbackRate = clamp(rate, 0.5, 2) * clamp(this.speed, 0.5, 3);
+      a.preservesPitch = false;
+      a.mozPreservesPitch = false;
+      a.webkitPreservesPitch = false;
       this.currentAudio = a;
       let done = false;
       const fin = (v) => { if (!done) { done = true; this._audioRes = null; this.currentAudio = null; res(v); } };
