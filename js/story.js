@@ -48,6 +48,7 @@ class StoryEngine {
     const otherGirl = girls.find(g => g !== mainGirl) || mainGirl;
     const teacher = this.pick(teachers.length ? teachers : cast);
     const S = [];
+    let newChar = null;
     const dia = (who, text, e, act) => ({ t: 'd', who: who.id ? who.id : who, text, e: e || 'neutral', act });
     const nar = (text) => ({ t: 'n', text });
     const cam = (zoom, dur, x) => ({ t: 'cam', zoom, dur, x });
@@ -141,7 +142,7 @@ class StoryEngine {
 
     if (plot === 'new') {
       const newName = this.pick(['Lea', 'Nico', 'Emre', 'Jana', 'Tim', 'Aylin']);
-      const newChar = {
+      newChar = {
         id: 'new_' + Date.now(), name: newName, role: 'Neu in der Klasse',
         personality: this.pick(['neugierig, lustig, etwas chaotisch', 'schlau, ruhig, beobachtet viel', 'chill, sportlich, loyal']),
         skin: this.pick(['#e8b48a', '#f0c69e', '#8a5a34', '#d9a878']),
@@ -151,6 +152,7 @@ class StoryEngine {
         bottom: '#2b3350', acc: null,
         voice: { pitch: rand(0.8, 1.4), rate: rand(0.95, 1.2) },
         tts: choice(EDGE_TTS.voices)[0],
+        se: this.pick(['Hans', 'Marlene', 'Vicki']),
         color: this.pick(['#74c0fc', '#51cf66', '#ffa94d', '#b58cff'])
       };
       S.push({ loc: 'classroom', time: 'day', mood: 'school', label: 'Klassenzimmer — ' + newName + '’s erster Tag',
@@ -282,7 +284,7 @@ class StoryEngine {
       id: 'gen' + Date.now(), title, auto: true,
       desc: 'Automatisch generierte Folge ' + epNum + ' — Basierend auf allem, was bisher passiert ist.',
       scenes: S, state: statePatch,
-      newCharacters: plot === 'new' ? [newChar] : []
+      newCharacters: newChar ? [newChar] : []
     };
   }
 }

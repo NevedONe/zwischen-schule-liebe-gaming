@@ -823,7 +823,7 @@ class Player {
     if (a) a.talking = val;
   }
   async speak(shot, actor) {
-    const ch = actor ? actor.ch : this.characters['narrator'] || { name:'', voice:{pitch:0.9,rate:1}, color:'#9a93ad', tts:'de-DE-ChristophNeural' };
+    const ch = actor ? actor.ch : this.characters['narrator'] || { name:'', voice:{pitch:0.9,rate:1}, color:'#9a93ad', tts:'de-DE-ChristophNeural', se:'Hans' };
     const name = actor ? ch.name : '';
     this.ui.subtitle(name, shot.text, ch.color, !actor);
     if (actor) { actor.emotion = shot.e || 'neutral'; this.setTalking(shot.who, true); }
@@ -835,11 +835,21 @@ class Player {
       if (this.skipReq) { this.skipReq = false; }
       else if (blob) { spoken = await this.playAudio(blob); }
     }
+    if (!spoken && this.settings.voices && ch.se) {
+      const url = 'https://api.streamelements.com/kappa/v2/speech?voice=' + encodeURIComponent(ch.se) + '&text=' + encodeURIComponent(shot.text);
+      spoken = await this.playUrl(url, clamp(ch.voice.rate, 0.8, 1.4));
+      if (this.skipReq) { this.skipReq = false; }
+    }
     if (!spoken && this.settings.voices && TTS.deVoices.length) {
       spoken = true;
+      if (!this._voiceIdx) this._voiceIdx = new Map();
+      const id = ch.id || ch.name || 'x';
+      let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+      const vi = (h + (this._voiceIdx.get(id) || 0)) % TTS.deVoices.length;
+      this._voiceIdx.set(id, (this._voiceIdx.get(id) || 0) + 1);
       await new Promise(res => {
         const u = new SpeechSynthesisUtterance(shot.text);
-        u.voice = TTS.deVoices[0];
+        u.voice = TTS.deVoices[vi];
         u.lang = 'de-DE';
         u.pitch = clamp(ch.voice.pitch, 0.1, 2);
         u.rate = clamp(ch.voice.rate, 0.5, 2) * (this.speed > 1 ? 1.15 : 1);
@@ -868,6 +878,20 @@ class Player {
       a.onended = () => { if (this._audioRes) this._audioRes(); };
       a.onerror = () => { if (this._audioRes) this._audioRes(); };
       a.play().catch(() => { if (this._audioRes) this._audioRes(); });
+    });
+  }
+  playUrl(url, rate = 1) {
+    return new Promise(res => {
+      let a;
+      try { a = new Audio(url); } catch (e) { res(false); return; }
+      a.playbackRate = clamp(rate, 0.5, 2) * clamp(this.speed, 0.5, 3);
+      this.currentAudio = a;
+      let done = false;
+      const fin = (v) => { if (!done) { done = true; this._audioRes = null; this.currentAudio = null; res(v); } };
+      this._audioRes = () => fin(true);
+      a.onended = () => fin(true);
+      a.onerror = () => fin(false);
+      a.play().catch(() => fin(false));
     });
   }
   async fade(toBlack, ms = 500) {
