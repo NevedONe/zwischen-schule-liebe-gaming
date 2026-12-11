@@ -224,6 +224,12 @@ class Stage {
     });
   }
   setCam(o = {}) { this.camT = { x: o.x ?? W/2, y: o.y ?? H/2, zoom: o.zoom ?? 1 }; }
+  focusSpeaker(id) {
+    if (!id) { this.setCam({ x: W/2, y: H/2 - 50, zoom: 1 }); return; }
+    const a = this.get(id);
+    if (!a) return;
+    this.setCam({ x: clamp(a.x, W * 0.3, W * 0.7), y: H/2 - 130, zoom: 1.3 });
+  }
   fx(kind, ms = 400) {
     if (kind === 'shake') this.shake = 14;
     if (kind === 'flash') this.flashA = 0.8;
@@ -341,8 +347,8 @@ class Stage {
     ctx.translate(0, sitting ? 0 : -(bob + bounce));
     ctx.scale(dir, 1);
     const hipY = sitting ? -50 : -88;
-    const headR = 34;
-    const headY = hipY - 74 - headR;
+    const headR = 40;
+    const headY = hipY - 64 - headR;
     const swing = walk ? Math.sin(a.walkPhase) : 0;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -370,15 +376,20 @@ class Stage {
         ctx.beginPath(); ctx.ellipse(lx + sw + 4, -6, 10, 6, 0, 0, 7); ctx.fill();
       }
     }
-    const bodyW = 56;
+    const bodyW = 54;
     ctx.fillStyle = ch.top;
     ctx.strokeStyle = O; ctx.lineWidth = 4;
-    this.roundRect(ctx, -bodyW / 2, hipY - 76, bodyW, 80, 16);
+    this.roundRect(ctx, -bodyW / 2, hipY - 70, bodyW, 74, 18);
     ctx.fill(); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    this.roundRect(ctx, -bodyW / 2 + 5, hipY - 72, bodyW - 10, 18, 10);
+    this.roundRect(ctx, -bodyW / 2 + 5, hipY - 66, bodyW - 10, 16, 9);
     ctx.fill();
-    const shoulderY = hipY - 62;
+    ctx.strokeStyle = O; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-13, hipY - 70);
+    ctx.quadraticCurveTo(0, hipY - 58, 13, hipY - 70);
+    ctx.stroke();
+    const shoulderY = hipY - 58;
     const gest = a.gesture;
     const armPairs = gest === 'point' ? [[38, shoulderY + 8], [-14, hipY - 6]]
       : gest === 'shrug' ? [[32, shoulderY - 22], [-32, shoulderY - 22]]
@@ -435,32 +446,32 @@ class Stage {
         ctx.arc(dx, headY + dy, r, 0, 7);
       }
     } else if (s === 'fade') {
-      ctx.arc(0, headY - 6, 34.5, Math.PI, 0);
-      ctx.rect(-34.5, headY - 6, 69, 10);
+      ctx.arc(0, headY - 6, 40.5, Math.PI, 0);
+      ctx.rect(-40.5, headY - 6, 81, 10);
     } else if (s === 'long') {
-      ctx.arc(0, headY - 6, 35.5, Math.PI, 0);
-      ctx.rect(-35.5, headY - 6, 71, 74);
+      ctx.arc(0, headY - 6, 41.5, Math.PI, 0);
+      ctx.rect(-41.5, headY - 6, 83, 74);
     } else if (s === 'bob') {
-      ctx.arc(0, headY - 6, 35.5, Math.PI * 0.98, Math.PI * 0.02, true);
-      ctx.rect(-35.5, headY - 10, 71, 40);
+      ctx.arc(0, headY - 6, 41.5, Math.PI * 0.98, Math.PI * 0.02, true);
+      ctx.rect(-41.5, headY - 10, 83, 40);
     } else if (s === 'bun') {
-      ctx.arc(0, headY - 6, 34.5, Math.PI, 0);
-      ctx.rect(-34.5, headY - 6, 69, 9);
+      ctx.arc(0, headY - 6, 40.5, Math.PI, 0);
+      ctx.rect(-40.5, headY - 6, 81, 9);
     } else if (s === 'braid') {
-      ctx.arc(0, headY - 6, 34.5, Math.PI, 0);
-      ctx.rect(-35, headY - 10, 70, 14);
+      ctx.arc(0, headY - 6, 40.5, Math.PI, 0);
+      ctx.rect(-40.5, headY - 10, 81, 14);
     } else if (s === 'messy') {
       for (const [dx, dy, r] of [[-18, -14, 13], [2, -22, 15], [19, -11, 12], [-2, -6, 12]]) {
         ctx.moveTo(dx + r, headY + dy);
         ctx.arc(dx, headY + dy, r, 0, 7);
       }
     } else {
-      ctx.arc(0, headY - 6, 34.5, Math.PI, 0);
-      ctx.rect(-34.5, headY - 8, 69, 11);
+      ctx.arc(0, headY - 6, 40.5, Math.PI, 0);
+      ctx.rect(-40.5, headY - 8, 81, 11);
     }
     ctx.fill(); ctx.stroke();
     if (s === 'bun') {
-      ctx.beginPath(); ctx.arc(0, headY - 42, 14, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, headY - 48, 15, 0, 7); ctx.fill(); ctx.stroke();
     }
     if (s === 'braid') {
       for (const [by, br] of [[16, 9], [32, 8], [46, 7]]) {
@@ -469,24 +480,41 @@ class Stage {
     }
     if (ch.acc === 'cap') {
       ctx.fillStyle = ch.top;
-      ctx.beginPath(); ctx.arc(0, headY - 10, 35, Math.PI, 0); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, headY - 10, 41, Math.PI, 0); ctx.fill(); ctx.stroke();
       ctx.beginPath();
-      this.roundRect(ctx, 2, headY - 16, 40, 9, 4);
+      this.roundRect(ctx, 2, headY - 16, 44, 9, 4);
       ctx.fill(); ctx.stroke();
     } else if (ch.acc === 'headband') {
       ctx.fillStyle = '#f06595';
-      ctx.beginPath(); this.roundRect(ctx, -33, headY - 16, 66, 8, 4); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); this.roundRect(ctx, -38, headY - 16, 76, 9, 4); ctx.fill(); ctx.stroke();
     }
     if (ch.acc === 'glasses') {
       ctx.strokeStyle = '#2b2436'; ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.arc(-14, headY - 2, 13, 0, 7); ctx.stroke();
-      ctx.beginPath(); ctx.arc(14, headY - 2, 13, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-16, headY - 2, 15, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(16, headY - 2, 15, 0, 7); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(-1, headY - 2); ctx.lineTo(1, headY - 2); ctx.stroke();
     }
   }
   drawFace(ctx, a, headY, t, O) {
     const e = a.emotion, talk = a.talking;
-    const EX = 14, EY = headY - 2;
+    const EX = 16, EY = headY - 2;
+    if (e === 'surprised' || e === 'scared') {
+      ctx.strokeStyle = O; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+      for (const ang of [-0.5, -0.2, 0.2, 0.5, 0.85, 1.15, 1.45, 1.75]) {
+        const x1 = Math.cos(ang - Math.PI / 2) * 46, y1 = headY + Math.sin(ang - Math.PI / 2) * 46;
+        const x2 = Math.cos(ang - Math.PI / 2) * 58, y2 = headY + Math.sin(ang - Math.PI / 2) * 58;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+    }
+    if (e === 'scared' || e === 'angry') {
+      const sx = e === 'angry' ? -30 : 30;
+      ctx.fillStyle = '#9ad0ff'; ctx.strokeStyle = O; ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(sx, headY - 14);
+      ctx.bezierCurveTo(sx - 7, headY - 4, sx - 6, headY + 4, sx, headY + 4);
+      ctx.bezierCurveTo(sx + 6, headY + 4, sx + 7, headY - 4, sx, headY - 14);
+      ctx.fill(); ctx.stroke();
+    }
     const blink = ((t + a.x * 0.013) % 3.4) < 0.11;
     const blush = (e === 'love' || e === 'happy' || e === 'laugh');
     if (blush) {
@@ -521,6 +549,7 @@ class Stage {
       ctx.beginPath(); ctx.arc(px, py, pr, 0, 7); ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath(); ctx.arc(px - 1.8, py - 2, pr * 0.42, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(px + 1.6, py + 1.8, pr * 0.2, 0, 7); ctx.fill();
       if (e === 'smug') {
         ctx.strokeStyle = O; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(x - 8, EY - 5); ctx.lineTo(x + 8, EY - 5); ctx.stroke();
@@ -830,7 +859,7 @@ class Player {
     const name = actor ? ch.name : '';
     this.ui.subtitle(name, shot.text, ch.color, !actor);
     const upTag = (t) => this.ui.subtitle(name ? name + ' · ' + t : t, shot.text, ch.color, !actor);
-    if (actor) { actor.emotion = shot.e || 'neutral'; this.setTalking(shot.who, true); }
+    if (actor) { actor.emotion = shot.e || 'neutral'; this.setTalking(shot.who, true); this.stage.focusSpeaker(shot.who); }
     let spoken = false;
     const pitch = Math.round(clamp((ch.voice.pitch - 1) * 30, -25, 30));
     const rate = Math.round(clamp((ch.voice.rate - 1) * 100, -20, 40));
