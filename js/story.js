@@ -150,6 +150,7 @@ class StoryEngine {
         top: this.pick(['#3b82c4', '#2f9e44', '#e8811f', '#7048e8']),
         bottom: '#2b3350', acc: null,
         voice: { pitch: rand(0.8, 1.4), rate: rand(0.95, 1.2) },
+        tts: choice(EDGE_TTS.voices)[0],
         color: this.pick(['#74c0fc', '#51cf66', '#ffa94d', '#b58cff'])
       };
       S.push({ loc: 'classroom', time: 'day', mood: 'school', label: 'Klassenzimmer — ' + newName + '’s erster Tag',
