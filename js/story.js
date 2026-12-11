@@ -155,6 +155,7 @@ class StoryEngine {
         tts: choice(EDGE_TTS.voices)[0],
         se: g === 'f' ? this.pick(['Marlene', 'Vicki']) : 'Hans',
         seR: g === 'f' ? rand(0.95, 1.2) : rand(0.85, 1.25),
+        wp: g === 'f' ? rand(1.5, 1.95) : rand(0.45, 1.2),
         g,
         color: this.pick(['#74c0fc', '#51cf66', '#ffa94d', '#b58cff'])
       };
