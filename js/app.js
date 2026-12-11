@@ -30,6 +30,12 @@ const App = {
         this.state = { ...def, ...s };
         this.state.settings = { ...def.settings, ...(s.settings || {}) };
         this.state.locations = { ...def.locations, ...(s.locations || {}) };
+        const defaultTts = {};
+        def.characters.forEach(c => defaultTts[c.id] = c.tts);
+        this.state.characters.forEach(c => {
+          if (!c.tts) c.tts = defaultTts[c.id] || 'de-DE-KatjaNeural';
+          if (!c.voice) c.voice = { pitch: 1, rate: 1 };
+        });
         if (!this.state.episodes.length) this.state.episodes = def.episodes;
         return;
       }
@@ -242,6 +248,11 @@ const App = {
         <div class="row" style="gap:6px;margin:2px 0 8px">
           ${['skin','hair','top','bottom'].map(f => `<input type="color" value="${ch[f]}" data-f="${f}" style="width:44px;height:28px;border:none;background:none;cursor:pointer">`).join('')}
         </div>
+        <div class="cc-field">KI-Stimme (neural)
+          <select data-f="tts">
+            ${EDGE_TTS.voices.map(([id, label]) => `<option value="${id}" ${ch.tts === id ? 'selected' : ''}>${label}</option>`).join('')}
+          </select>
+        </div>
         <div class="cc-field">Stimme — Tonlage <span class="cc-slider"><input type="range" min="0.5" max="1.8" step="0.05" value="${ch.voice.pitch}" data-f="pitch"><span>${ch.voice.pitch.toFixed(2)}</span></span></div>
         <div class="cc-field">Stimme — Tempo <span class="cc-slider"><input type="range" min="0.7" max="1.5" step="0.05" value="${ch.voice.rate}" data-f="rate"><span>${ch.voice.rate.toFixed(2)}</span></span></div>
         <div class="row" style="gap:6px">
@@ -263,15 +274,26 @@ const App = {
         });
       };
       bind();
-      card.querySelector('[data-act="test"]').onclick = () => {
-        TTS.load();
-        try { speechSynthesis.cancel(); } catch (e) {}
-        const u = new SpeechSynthesisUtterance(`Hallo, ich bin ${ch.name}. ${ch.role}.`);
-        if (TTS.deVoices.length) u.voice = TTS.deVoices[0];
-        u.lang = 'de-DE';
-        u.pitch = clamp(ch.voice.pitch, 0.1, 2);
-        u.rate = clamp(ch.voice.rate, 0.5, 2);
-        speechSynthesis.speak(u);
+      card.querySelector('[data-act="test"]').onclick = async () => {
+        const btn = card.querySelector('[data-act="test"]');
+        btn.disabled = true; btn.textContent = '⏳ generiere …';
+        const pitch = Math.round(clamp((ch.voice.pitch - 1) * 30, -25, 30));
+        const rate = Math.round(clamp((ch.voice.rate - 1) * 100, -20, 40));
+        const blob = await EDGE_TTS.synth.synthesize(`Hallo, ich bin ${ch.name}. ${ch.role}.`, ch.tts, pitch, rate);
+        btn.disabled = false; btn.textContent = '🔊 Teststimme';
+        if (blob) {
+          const a = new Audio(URL.createObjectURL(blob));
+          a.play().catch(() => {});
+        } else {
+          TTS.load();
+          try { speechSynthesis.cancel(); } catch (e) {}
+          const u = new SpeechSynthesisUtterance(`Hallo, ich bin ${ch.name}. ${ch.role}.`);
+          if (TTS.deVoices.length) u.voice = TTS.deVoices[0];
+          u.lang = 'de-DE';
+          u.pitch = clamp(ch.voice.pitch, 0.1, 2);
+          u.rate = clamp(ch.voice.rate, 0.5, 2);
+          speechSynthesis.speak(u);
+        }
       };
       const del = card.querySelector('[data-act="del"]');
       if (del) del.onclick = () => {
@@ -288,7 +310,7 @@ const App = {
         id: 'custom' + Date.now(), name: 'Neu ' + n, role: 'Mitschüler/in',
         personality: 'lustig, loyal', skin: '#e8b48a', hair: '#33261f', hairStyle: 'short',
         top: '#3b82c4', bottom: '#2b3350', acc: null,
-        voice: { pitch: 1.05, rate: 1.05 }, color: '#74c0fc'
+        voice: { pitch: 1.05, rate: 1.05 }, tts: 'de-DE-KatjaNeural', color: '#74c0fc'
       });
       this.save(); this.renderCharModal();
     };

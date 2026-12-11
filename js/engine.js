@@ -96,6 +96,8 @@ const TTS = {
     const update = () => {
       this.voices = speechSynthesis.getVoices();
       this.deVoices = this.voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('de'));
+      const rank = v => /natural/i.test(v.name) ? 0 : /google/i.test(v.name) ? 1 : /microsoft/i.test(v.name) ? 2 : 3;
+      this.deVoices.sort((a, b) => rank(a) - rank(b));
       this.ready = true;
     };
     update();
@@ -103,6 +105,81 @@ const TTS = {
   }
 };
 TTS.load();
+
+const EDGE_TTS = {
+  voices: [
+    ['de-DE-KatjaNeural', 'Katja — weiblich, warm'],
+    ['de-DE-AmalaNeural', 'Amala — weiblich, sanft'],
+    ['de-DE-ElkeNeural', 'Elke — weiblich, ruhig'],
+    ['de-DE-KlarissaNeural', 'Klarissa — weiblich, hell'],
+    ['de-AT-LenaNeural', 'Lena (AT) — weiblich'],
+    ['de-CH-LeniNeural', 'Leni (CH) — weiblich'],
+    ['de-DE-ConradNeural', 'Conrad — männlich, jung'],
+    ['de-DE-KillianNeural', 'Killian — männlich, freundlich'],
+    ['de-DE-ChristophNeural', 'Christoph — männlich, reif'],
+    ['de-AT-JonasNeural', 'Jonas (AT) — männlich, locker'],
+    ['de-CH-JanNeural', 'Jan (CH) — männlich']
+  ],
+  cache: new Map(),
+  enabled: true
+};
+function escapeXml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+async function gecToken() {
+  const WIN_EPOCH = 11644473600;
+  let s = Math.floor(Date.now() / 1000) + WIN_EPOCH;
+  s = s - (s % 300);
+  const ticks = s * 10000000;
+  const data = new TextEncoder().encode(String(ticks) + '6A5AA1D4EAFF4E9FB37E23D68491D6F4');
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+EDGE_TTS.synth = null;
+class EdgeSynth {
+  async synthesize(text, voice, pitchPct, ratePct) {
+    if (!EDGE_TTS.enabled || typeof WebSocket === 'undefined' || !window.isSecureContext) return null;
+    const key = [voice, pitchPct, ratePct, text].join('|');
+    if (EDGE_TTS.cache.has(key)) return EDGE_TTS.cache.get(key);
+    try {
+      const token = await gecToken();
+      const ws = new WebSocket('wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4&Sec-MS-GEC=' + token + '&Sec-MS-GEC-Version=1-130.0.2849.68');
+      const chunks = [];
+      const result = await new Promise((res) => {
+        const to = setTimeout(() => { try { ws.close(); } catch (e) {} res(null); }, 12000);
+        ws.binaryType = 'arraybuffer';
+        let opened = false;
+        ws.onopen = () => {
+          opened = true;
+          const ts = new Date().toISOString();
+          ws.send('X-Timestamp:' + ts + '\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}');
+          const reqId = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+          const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='de-DE'><voice name='" + voice + "'><prosody pitch='" + (pitchPct >= 0 ? '+' : '') + pitchPct + "%' rate='" + (ratePct >= 0 ? '+' : '') + ratePct + "%'>" + escapeXml(text) + '</prosody></voice></speak>';
+          ws.send('X-RequestId:' + reqId + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + ts + 'Z\r\nPath:ssml\r\n\r\n' + ssml);
+        };
+        ws.onmessage = (ev) => {
+          if (ev.data instanceof ArrayBuffer) {
+            const dv = new DataView(ev.data);
+            const headerLen = dv.getUint16(0);
+            if (ev.data.byteLength > 2 + headerLen) chunks.push(new Uint8Array(ev.data, 2 + headerLen));
+          } else if (String(ev.data).includes('Path:turn.end')) {
+            clearTimeout(to);
+            try { ws.close(); } catch (e) {}
+            res(chunks.length ? new Blob(chunks, { type: 'audio/mpeg' }) : null);
+          }
+        };
+        ws.onerror = () => { clearTimeout(to); res(null); };
+        ws.onclose = () => { clearTimeout(to); if (!opened) res(null); };
+      });
+      if (result) EDGE_TTS.cache.set(key, result);
+      return result;
+    } catch (e) {
+      return null;
+    }
+  }
+}
+EDGE_TTS.synth = new EdgeSynth();
+
 
 class Stage {
   constructor(canvas) {
@@ -720,6 +797,9 @@ class Player {
     this.characters = {};
     this.paused = false; this.stopped = true; this.skipReq = false;
     this.speed = 1;
+    this.edge = new EdgeSynth();
+    this.currentAudio = null;
+    this._audioRes = null;
     this.settings = { subs: true, voices: true, music: true };
   }
   cancelSpeech() { try { speechSynthesis.cancel(); } catch (e) {} }
@@ -743,12 +823,19 @@ class Player {
     if (a) a.talking = val;
   }
   async speak(shot, actor) {
-    const ch = actor ? actor.ch : this.characters['narrator'] || { name:'', voice:{pitch:0.9,rate:1}, color:'#9a93ad' };
+    const ch = actor ? actor.ch : this.characters['narrator'] || { name:'', voice:{pitch:0.9,rate:1}, color:'#9a93ad', tts:'de-DE-ChristophNeural' };
     const name = actor ? ch.name : '';
     this.ui.subtitle(name, shot.text, ch.color, !actor);
     if (actor) { actor.emotion = shot.e || 'neutral'; this.setTalking(shot.who, true); }
     let spoken = false;
-    if (this.settings.voices && TTS.deVoices.length) {
+    const pitch = Math.round(clamp((ch.voice.pitch - 1) * 30, -25, 30));
+    const rate = Math.round(clamp((ch.voice.rate - 1) * 100, -20, 40));
+    if (this.settings.voices && ch.tts) {
+      const blob = await this.edge.synthesize(shot.text, ch.tts, pitch, rate);
+      if (this.skipReq) { this.skipReq = false; }
+      else if (blob) { spoken = await this.playAudio(blob); }
+    }
+    if (!spoken && this.settings.voices && TTS.deVoices.length) {
       spoken = true;
       await new Promise(res => {
         const u = new SpeechSynthesisUtterance(shot.text);
@@ -759,18 +846,29 @@ class Player {
         u.onend = res; u.onerror = res;
         speechSynthesis.speak(u);
       });
-    }
-    if (!spoken) {
-      const words = shot.text.split(/\s+/).length;
-      await this.sleep(Math.max(1600, words * 360));
-    } else {
       while (speechSynthesis.speaking && !this.stopped && !this.skipReq) {
         if (this.paused) { speechSynthesis.pause(); while (this.paused && !this.stopped) await new Promise(r => setTimeout(r, 80)); speechSynthesis.resume(); }
         await new Promise(r => setTimeout(r, 80));
       }
       if (this.skipReq) { this.cancelSpeech(); this.skipReq = false; }
     }
+    if (!spoken) {
+      const words = shot.text.split(/\s+/).length;
+      await this.sleep(Math.max(1600, words * 360));
+    }
     this.setTalking(shot.who, false);
+  }
+  playAudio(blob) {
+    return new Promise(res => {
+      const url = URL.createObjectURL(blob);
+      const a = new Audio(url);
+      a.playbackRate = clamp(this.speed, 0.5, 3);
+      this.currentAudio = a;
+      this._audioRes = () => { this._audioRes = null; this.currentAudio = null; URL.revokeObjectURL(url); res(true); };
+      a.onended = () => { if (this._audioRes) this._audioRes(); };
+      a.onerror = () => { if (this._audioRes) this._audioRes(); };
+      a.play().catch(() => { if (this._audioRes) this._audioRes(); });
+    });
   }
   async fade(toBlack, ms = 500) {
     const from = this.stage.fadeA, to = toBlack ? 1 : 0, t0 = performance.now();
@@ -859,13 +957,15 @@ class Player {
   pause() {
     this.paused = true;
     try { speechSynthesis.pause(); } catch (e) {}
+    if (this.currentAudio) this.currentAudio.pause();
     this.music.pause();
   }
   resume() {
     this.paused = false;
     try { speechSynthesis.resume(); } catch (e) {}
+    if (this.currentAudio) this.currentAudio.play().catch(() => {});
     this.music.resume();
   }
-  stop() { this.stopped = true; this.cancelSpeech(); }
-  skip() { this.skipReq = true; this.cancelSpeech(); }
+  stop() { this.stopped = true; this.cancelSpeech(); if (this._audioRes) this._audioRes(); else if (this.currentAudio) { this.currentAudio.onended = null; this.currentAudio.pause(); this.currentAudio = null; } }
+  skip() { this.skipReq = true; this.cancelSpeech(); if (this._audioRes) this._audioRes(); else if (this.currentAudio) { this.currentAudio.onended = null; this.currentAudio.pause(); this.currentAudio = null; } }
 }
