@@ -31,9 +31,11 @@ const App = {
         this.state.settings = { ...def.settings, ...(s.settings || {}) };
         this.state.locations = { ...def.locations, ...(s.locations || {}) };
         const defaultTts = {};
-        def.characters.forEach(c => defaultTts[c.id] = c.tts);
+        const defaultSe = {};
+        def.characters.forEach(c => { defaultTts[c.id] = c.tts; defaultSe[c.id] = c.se; });
         this.state.characters.forEach(c => {
           if (!c.tts) c.tts = defaultTts[c.id] || 'de-DE-KatjaNeural';
+          if (!c.se) c.se = defaultSe[c.id] || 'Hans';
           if (!c.voice) c.voice = { pitch: 1, rate: 1 };
         });
         if (!this.state.episodes.length) this.state.episodes = def.episodes;
@@ -284,6 +286,11 @@ const App = {
         if (blob) {
           const a = new Audio(URL.createObjectURL(blob));
           a.play().catch(() => {});
+        } else if (ch.se) {
+          const a = new Audio('https://api.streamelements.com/kappa/v2/speech?voice=' + encodeURIComponent(ch.se) + '&text=' + encodeURIComponent(`Hallo, ich bin ${ch.name}. ${ch.role}.`));
+          a.playbackRate = clamp(ch.voice.rate, 0.8, 1.4);
+          a.play().catch(() => {});
+          TTS.load();
         } else {
           TTS.load();
           try { speechSynthesis.cancel(); } catch (e) {}
