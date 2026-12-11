@@ -90,7 +90,6 @@ const MOODS = {
   epic:    { bpm: 104, root: 164.81, chords: [[0,3,7],[-4,0,3],[-2,2,5],[5,9,12]],     arpWave:'sawtooth',padWave:'sawtooth', bassWave:'sawtooth', arpGain:0.05,  padGain:0.035, bassGain:0.1,  hat:true,  bass2:true }
 };
 
-EDGE_TTS.synth = new EdgeSynth();
 const TTS = {
   voices: [], deVoices: [], ready: false,
   load() {
@@ -179,6 +178,7 @@ class EdgeSynth {
     }
   }
 }
+EDGE_TTS.synth = new EdgeSynth();
 
 
 class Stage {
