@@ -123,7 +123,7 @@ const App = {
         const el = document.getElementById('sceneLabel');
         el.textContent = '📍 ' + text;
         el.classList.add('show');
-        setTimeout(() => el.classList.remove('show'), 3200);
+        setTimeout(() => el.classList.remove('show'), 4200);
       },
       status: (t) => { document.getElementById('status').textContent = t; },
       onPlayStart: (ep) => {
