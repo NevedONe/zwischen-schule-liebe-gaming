@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zwischen Schule, Liebe &amp; Gaming — Animationsstudio</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="logo">
+      <div class="logo-mark">ZS&#9829;G</div>
+      <div>
+        <h1>Zwischen Schule,<br>Liebe &amp; Gaming</h1>
+        <p class="tagline">KI-Animationsstudio · Staffel 1</p>
+      </div>
+    </div>
+
+    <div class="side-section">
+      <h2>Folgen</h2>
+      <div id="epList"></div>
+      <button id="btnGenerate" class="btn primary block">&#10024; Neue Folge generieren</button>
+    </div>
+
+    <div class="side-section">
+      <h2>Studio</h2>
+      <button id="btnChars" class="btn block">&#128100; Charaktere verwalten</button>
+      <button id="btnLocs" class="btn block">&#127963; Schauplätze verwalten</button>
+      <button id="btnSave" class="btn block">&#128190; Speichern / Export</button>
+    </div>
+
+    <div class="side-section settings">
+      <h2>Einstellungen</h2>
+      <label><input type="checkbox" id="optSubs" checked> Untertitel anzeigen</label>
+      <label><input type="checkbox" id="optVoices" checked> Deutsche KI-Stimmen</label>
+      <label><input type="checkbox" id="optMusic" checked> Hintergrundmusik</label>
+      <label class="vol">Lautstärke
+        <input type="range" id="optVolume" min="0" max="100" value="60">
+      </label>
+    </div>
+  </aside>
+
+  <main id="main">
+    <header id="epHeader">
+      <div>
+        <h2 id="epTitle">Wähle eine Folge</h2>
+        <p id="epDesc">Deine Serie ist bereit. Wähle links eine Episode und drücke Play.</p>
+      </div>
+      <div id="epBadges"></div>
+    </header>
+
+    <div id="stageWrap">
+      <canvas id="stage" width="1280" height="720"></canvas>
+      <div id="sceneLabel"></div>
+      <div id="subtitle" class="hidden">
+        <span id="subName"></span>
+        <span id="subText"></span>
+      </div>
+      <div id="playingBadge" class="hidden">&#9654; AUFNAHME LÄUFT</div>
+    </div>
+
+    <div id="controls">
+      <button id="btnPlay" class="btn primary" disabled>&#9654; Abspielen</button>
+      <button id="btnPause" class="btn" disabled>&#10073;&#10073; Pause</button>
+      <button id="btnSkip" class="btn" disabled>&#9197; Szene überspringen</button>
+      <button id="btnStop" class="btn" disabled>&#9632; Stop</button>
+      <select id="optSpeed" title="Wiedergabetempo">
+        <option value="1">Tempo 1x</option>
+        <option value="1.25">Tempo 1.25x</option>
+        <option value="1.5">Tempo 1.5x</option>
+        <option value="2">Tempo 2x</option>
+      </select>
+      <span id="status">Bereit.</span>
+    </div>
+  </main>
+</div>
+
+<div class="modal hidden" id="charModal">
+  <div class="modal-box wide">
+    <div class="modal-head">
+      <h3>&#128100; Charakter-Verwaltung</h3>
+      <button class="btn close" data-close="charModal">&#10005;</button>
+    </div>
+    <p class="hint">Name, Aussehen, Persönlichkeit und Stimme jedes Charakters. Änderungen wirken sofort in neuen Folgen und beim nächsten Abspielen.</p>
+    <div id="charGrid" class="char-grid"></div>
+    <button id="btnAddChar" class="btn primary">+ Neuer Charakter</button>
+  </div>
+</div>
+
+<div class="modal hidden" id="locModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>&#127963; Schauplätze</h3>
+      <button class="btn close" data-close="locModal">&#10005;</button>
+    </div>
+    <div id="locList"></div>
+  </div>
+</div>
+
+<div class="modal hidden" id="saveModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>&#128190; Speichern &amp; Export</h3>
+      <button class="btn close" data-close="saveModal">&#10005;</button>
+    </div>
+    <p class="hint">Die Serie wird automatisch im Browser gespeichert (localStorage). Zusätzlich kannst du alles als JSON-Datei exportieren oder importieren.</p>
+    <div class="row">
+      <button id="btnExport" class="btn primary">&#11015; Als Datei exportieren</button>
+      <button id="btnImport" class="btn">&#11014; Datei importieren</button>
+      <button id="btnReset" class="btn danger">&#128465; Alles zurücksetzen</button>
+    </div>
+    <input type="file" id="fileImport" accept=".json" class="hidden">
+    <div id="saveInfo" class="save-info"></div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/story.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
